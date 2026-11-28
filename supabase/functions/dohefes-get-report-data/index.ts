@@ -33,7 +33,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const DOHEFES_ALLOWED_ORIGINS = parseAllowedOrigins(Deno.env.get("DOHEFES_ALLOWED_ORIGINS"));
 
-const ALLOWED_REQUEST_HEADERS = "Content-Type, X-Access-Token";
+const ALLOWED_REQUEST_HEADERS = "authorization, x-client-info, apikey, Content-Type, X-Access-Token";
 
 interface RequestBody {
   reportId: string;
