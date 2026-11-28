@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import Logo from "./components/Logo";
 import SubscriberLinks from "./components/SubscriberLinks";
+import { LINK_ACCESS_BOOTSTRAP } from "@/lib/payment/access-link";
 import "./globals.css";
 
 const SITE_ORIGIN = "https://haimetkin-lgtm.github.io";
@@ -69,6 +70,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="he" dir="rtl">
       <head>
+        {/* מוציא את מפתח הגישה מקישור אישי לדוח מהכתובת, לפני כל סקריפט אחר (כולל כלי המדידה) */}
+        <script dangerouslySetInnerHTML={{ __html: LINK_ACCESS_BOOTSTRAP }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

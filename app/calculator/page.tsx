@@ -8,7 +8,8 @@ import InfoTooltip from "../components/InfoTooltip";
 import SubscriberPanel from "./SubscriberPanel";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { CATALOG, formatPriceNis } from "@/lib/catalog";
-import { resolveActiveAccess, revokeActiveAccess } from "@/lib/payment/payment-storage";
+import { revokeActiveAccess } from "@/lib/payment/payment-storage";
+import { openReportWithAccess, takeLinkAccess, type LinkAccessHost } from "@/lib/payment/access-link";
 import { loadReport, saveReport } from "@/lib/payment/report-client";
 import ReportView from "./ReportView";
 
@@ -194,6 +195,7 @@ export default function CalculatorPage() {
   const [reportId, setReportId] = useState<string | null>(null);
   const [reportAccessToken, setReportAccessToken] = useState<string | null>(null);
   const [loadingReport, setLoadingReport] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
 
   function applyRegionDefaults(nextRegion: string, nextHeight: BuildingHeight) {
     const row = CHAMBER_COSTS.find((r) => r.region === nextRegion);
@@ -348,7 +350,7 @@ export default function CalculatorPage() {
 
   const result = useMemo(() => computeProject(inputs), [inputs]);
 
-  // דוח מלא נטען רק עם credential מקומי, דרך ה-Edge Function שמאמתת token+entitlement אטומית.
+  // דוח מלא נטען רק עם credential (מהמכשיר או מהקישור האישי), דרך ה-Edge Function שמאמתת token+entitlement אטומית.
   useEffect(() => {
     let cancelled = false;
     void Promise.resolve().then(() => {
@@ -357,19 +359,18 @@ export default function CalculatorPage() {
     const existingId = params.get("id");
     if (existingId && supabaseConfigured) {
       setLoadingReport(true);
-      const active = resolveActiveAccess(window.localStorage, existingId, "baseReport");
-      if (!active) {
-        setLoadingReport(false);
-        return;
-      }
-      void loadReport(supabase.functions, { reportId: existingId, accessToken: active.accessToken }).then((loaded) => {
+      const linkToken = takeLinkAccess(window as unknown as LinkAccessHost);
+      const load = (accessToken: string) => loadReport(supabase.functions, { reportId: existingId, accessToken });
+      void openReportWithAccess(load, window.localStorage, existingId, linkToken, new Date()).then((loaded) => {
           if (cancelled) return;
           if (loaded.kind === "active") {
             applyLoadedInputs(loaded.inputs);
             setReportId(existingId);
-            setReportAccessToken(active.accessToken);
-          } else if (loaded.kind === "unavailable" || loaded.kind === "error") {
-            revokeActiveAccess(window.localStorage, existingId, "baseReport");
+            setReportAccessToken(loaded.accessToken);
+          } else if (loaded.kind === "retryable") {
+            setOpenError("תקלה זמנית בטעינת הדוח. רעננו את העמוד בעוד רגע.");
+          } else {
+            setOpenError("לא הצלחנו לפתוח את הדוח בדפדפן הזה. פתחו אותו מהדפדפן שבו נרכש, או מהקישור שקיבלתם במייל. אם זה לא עובד, פנו אלינו ונאתר אותו.");
           }
           setLoadingReport(false);
         });
@@ -423,6 +424,9 @@ export default function CalculatorPage() {
     <>
     <main className="max-w-3xl mx-auto px-4 py-8 print:hidden">
       <h1 className="text-xl font-bold text-[#14502F] mb-1">מחולל דוח אפס</h1>
+      {openError && !reportId && (
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">{openError}</p>
+      )}
       {loadingReport ? (
         <p className="text-sm text-gray-500 mb-6">טוען את הדוח שלך...</p>
       ) : reportId ? (
